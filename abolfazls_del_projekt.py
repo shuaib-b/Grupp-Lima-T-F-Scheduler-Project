@@ -43,3 +43,20 @@ if __name__ == "__main__":
 
     write_schedule(test_schedule, "test_schedule.csv")
     show_run(test_schedule, "test_schedule.csv")
+
+    # Sammanfattning av min del – Abolfazl Sadat
+#
+# Min uppgift är att spara det färdiga tävlingsschemat i en CSV-fil
+# och visa resultatet i terminalen.
+# Funktionen write_schedule() sorterar schemat efter tidsintervall
+# och sparar deltagarnas namn, ID, tävlingsgren, station och
+# personliga rekord i filen.
+# Funktionen show_run() visar antalet schemalagda grenanmälningar,
+# antalet tidsintervall och namnet på den sparade filen.
+#
+# För att kontrollera att min del fungerar har jag genomfört
+# en separat testkörning med tre idrottare och fyra grenanmälningar.
+# Testkörningen lyckades och CSV-filen skapades utan fel.
+#
+# Min kod är utformad för att kunna integreras med
+# gruppmedlemmarnas övriga delar av programmet.
