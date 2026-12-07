@@ -10,6 +10,8 @@
 #or – minst ett av villkoren måste vara sant.
 #in – kontrollerar om ett värde finns i en samling.
 #not in – kontrollerar om ett värde inte finns i en samling.
+#.keys() – ger tillgång till alla nycklar i en dictionary.
+#!= – kontrollerar om två värden eller samlingar inte är lika.
 
 
 def check_schedule(entries, schedule):
@@ -27,6 +29,11 @@ def check_schedule(entries, schedule):
     # stationer som redan är upptagna under olika tidsluckor.
     occupied_stations = set()
 
+    # Skapar en tom set för att hålla reda på vilka
+    # deltagare som redan är upptagna under olika tidsluckor.
+    # Detta används för att upptäcka dubbelbokade deltagare.
+    occupied_athletes = set()
+
     # Går igenom varje rad i tävlingsschemat och
     # delar upp informationen i separata variabler.
     for slot, station, discipline, name, record, athlete_id in schedule:
@@ -40,6 +47,12 @@ def check_schedule(entries, schedule):
         # station redan är upptagen under en specifik tidslucka.
         # Samma station får användas under olika tidsluckor.
         station_slot = (slot, station)
+
+        # Skapar en tuple som innehåller tidsluckan och deltagarens ID.
+        # Kombinationen gör det möjligt att kontrollera om deltagaren
+        # redan är schemalagd under samma tidslucka.
+        # En deltagare får tävla i flera grenar, men inte samtidigt.
+        athlete_slot = (slot, athlete_id)
 
         # Kontrollerar att namn och rekord stämmer med
         # den ursprungliga anmälan och att anmälan
@@ -65,6 +78,16 @@ def check_schedule(entries, schedule):
         if station_slot in occupied_stations:
             raise ValueError(f"Stationen {station} är dubbelbokad i tidslucka {slot}.")
 
+        # Kontrollerar om kombinationen av tidslucka och deltagar-ID
+        # redan finns i mängden occupied_athletes.
+        # Om kombinationen redan finns innebär det att deltagaren
+        # är dubbelbokad och ska tävla i två grenar samtidigt.
+        # Funktionen avbryts då och ett felmeddelande genereras.
+        if athlete_slot in occupied_athletes:
+            raise ValueError(
+                f"Deltagare {athlete_id} är dubbelbokad i tidslucka {slot}."
+            )
+
         # Sparar den kontrollerade anmälan så att
         # eventuella dubbletter kan upptäckas.
         scheduled.add(entry)
@@ -75,3 +98,19 @@ def check_schedule(entries, schedule):
         # Detta gör att programmet kan upptäcka om samma station
         # bokas igen under samma tidslucka.
         occupied_stations.add(station_slot)
+
+        # Lägger till kombinationen av tidslucka och deltagar-ID
+        # i mängden occupied_athletes efter att kontrollerna
+        # har godkänts.
+        # Detta gör att programmet kan upptäcka om deltagaren
+        # bokas igen under samma tidslucka.
+        occupied_athletes.add(athlete_slot)
+
+    # Jämför alla schemalagda anmälningar med de ursprungliga
+    # anmälningarna som finns i dictionaryn expected.
+    # expected.keys() ger tillgång till alla ursprungliga anmälningars nycklar.
+    # Om samlingarna inte är lika saknas minst en anmälan.
+    # Kontrollen ligger utanför for-loopen eftersom hela schemat
+    # måste kontrolleras innan vi kan avgöra om något saknas.
+    if scheduled != expected.keys():
+        raise ValueError("Schemat saknar en eller flera anmälningar.")
