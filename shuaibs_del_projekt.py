@@ -1,5 +1,5 @@
 import argparse
-# Hämtar inbyggda modulen i python argparse, som låter programmet ta emot val/flaggor från terminalen (t.ex. filnamn).
+# Hämtar inbyggda modulen argparse, som låter programmet ta emot val/flaggor från terminalen (t.ex. filnamn).
 
 import csv
 # Hämtar inbyggda modulen csv, som gör det enklare att läsa och skriva kommaseparerade tabellfiler (.csv).
@@ -30,3 +30,9 @@ STATIONS = {
 }
 # Avslutar dictionaryn STATIONS.
 
+INPUT_COLUMNS = ["Name", "Sex", "Age", "Country", *STATIONS]
+# Skapar en lista med alla kolumnnamn som förväntas i indatafilen.
+# *STATIONS "packar upp" alla nycklar i STATIONS ("LJ", "TJ", ..., "1600m") direkt in i slutet av listan.
+
+OUTPUT_COLUMNS = ["TimeSlot", "Station", "Discipline", "Athlete", "PR", "AthleteID"]
+# Skapar en lista med de kolumnnamn som ska skrivas ut i den färdiga schemafilen (inklusive ett extra fält för AthleteID).
