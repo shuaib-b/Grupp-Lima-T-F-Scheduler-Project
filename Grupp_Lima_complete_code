@@ -1,0 +1,166 @@
+# Person 1 – Importer, stationer och kolumner
+
+import argparse  # Låter oss välja filnamn i terminalen.
+import csv  # Läser och skriver CSV-filer.
+from pathlib import Path  # Hanterar sökvägar till filer.
+
+STATIONS = {  # Kopplar varje gren till de stationer som får användas.
+    "LJ": ("LJ1", "LJ2"),  # Längdhopp har två möjliga stationer.
+    "TJ": ("LJ1", "LJ2"),  # Tresteg delar stationer med längdhopp.
+    "HJ": ("HJ1", "HJ2"),  # Höjdhopp har två möjliga stationer.
+    "PV": ("PV1",),  # Kommat gör detta till en tuple med en station.
+    "100m": ("TRACK",),  # Alla löpgrenar delar samma bana.
+    "200m": ("TRACK",),
+    "400m": ("TRACK",),
+    "800m": ("TRACK",),
+    "1600m": ("TRACK",),
+}
+
+INPUT_COLUMNS = ["Name", "Sex", "Age", "Country", *STATIONS]  # Lägger till grenkoderna.
+OUTPUT_COLUMNS = ["TimeSlot", "Station", "Discipline", "Athlete", "PR", "AthleteID"]
+
+
+# Person 2 – Läsa deltagarfilen
+
+def read_entries(filename):
+    entries = []  # En post för varje gren som en deltagare är anmäld till.
+
+    with open(filename, encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)  # Gör att vi kan läsa fält via kolumnnamn.
+
+        if reader.fieldnames != INPUT_COLUMNS:  # Kontrollerar CSV-filens rubriker.
+            raise ValueError("CSV-rubriken stämmer inte med uppgiftens format.")
+
+        for athlete_id, row in enumerate(reader, start=1):  # Ger varje deltagare ett ID.
+            line = reader.line_num  # Sparar radnumret för eventuella felmeddelanden.
+
+            if None in row or None in row.values():  # Letar efter extra eller saknade fält.
+                raise ValueError(f"Fel antal kolumner på rad {line}.")
+
+            name = row["Name"].strip()  # Hämtar namnet och tar bort yttre blanksteg.
+            if not name:  # Ett tomt namn ger ett fel.
+                raise ValueError(f"Namn saknas på rad {line}.")
+
+            for discipline in STATIONS:  # Går igenom alla grenar för deltagaren.
+                value = row[discipline].strip()  # Hämtar personbästat som text.
+
+                if value:  # En ifylld ruta betyder att deltagaren är anmäld.
+                    try:
+                        record = float(value)  # Gör om texten till ett decimaltal.
+                    except ValueError as error:
+                        raise ValueError(
+                            f"Ogiltigt personbästa för {discipline} på rad {line}: {value}"
+                        ) from error
+
+                    entries.append((athlete_id, name, discipline, record))  # Sparar anmälan.
+
+    return entries  # Skickar tillbaka alla anmälningar.
+
+
+# Person 3 – Hitta första lediga tid och station
+
+def find_slot(athlete_id, discipline, busy_athletes, busy_stations):
+    slot = 0  # Börjar leta i den tidigaste tidsluckan.
+
+    while True:  # Fortsätter tills vi hittar en ledig plats.
+        if (slot, athlete_id) not in busy_athletes:  # Är deltagaren ledig?
+            for station in STATIONS[discipline]:  # Testar grenens tillåtna stationer.
+                if (slot, station) not in busy_stations:  # Är stationen också ledig?
+                    return slot, station  # Skickar tillbaka tiden och stationen.
+
+        slot += 1  # Provar nästa tidslucka om ingen plats fungerade.
+
+
+# Person 4 – Bygga hela schemat
+
+def build_schedule(entries):
+    schedule = []  # Här sparar vi färdiga bokningar.
+    busy_athletes = set()  # Sparar par av tidslucka och deltagar-ID.
+    busy_stations = set()  # Sparar par av tidslucka och station.
+
+    for athlete_id, name, discipline, record in entries:  # Tar en anmälan i taget.
+        slot, station = find_slot(
+            athlete_id, discipline, busy_athletes, busy_stations
+        )  # Hittar den första lediga platsen.
+
+        schedule.append((slot, station, discipline, name, record, athlete_id))
+
+        busy_athletes.add((slot, athlete_id))  # Bokar deltagaren i tidsluckan.
+        busy_stations.add((slot, station))  # Bokar stationen i samma tidslucka.
+
+    return sorted(schedule)  # Sorterar först efter tidslucka och sedan efter station.
+
+
+# Person 5 – Kontrollera schemat
+
+def check_schedule(entries, schedule):
+    expected = {
+        (athlete_id, discipline): (name, record)
+        for athlete_id, name, discipline, record in entries
+    }  # Sparar alla anmälningar som ska finnas med.
+
+    scheduled = set()  # Anmälningar som kontrollen redan har sett.
+    occupied_stations = set()  # Stationer och tidsluckor som redan har kontrollerats.
+    occupied_athletes = set()  # Deltagare och tidsluckor som redan har kontrollerats.
+
+    for slot, station, discipline, name, record, athlete_id in schedule:
+        entry = (athlete_id, discipline)  # Identifierar anmälan.
+        station_slot = (slot, station)  # Används för att hitta stationskrockar.
+        athlete_slot = (slot, athlete_id)  # Används för att hitta deltagarkrockar.
+
+        if expected.get(entry) != (name, record) or entry in scheduled:
+            raise ValueError(f"Felaktig eller dubbel anmälan i schemat: {entry}.")
+
+        if not isinstance(slot, int) or slot < 0 or station not in STATIONS[discipline]:
+            raise ValueError(f"Ogiltig tidslucka eller station för {entry}.")
+
+        if station_slot in occupied_stations:
+            raise ValueError(f"Stationen {station} är dubbelbokad i tidslucka {slot}.")
+
+        if athlete_slot in occupied_athletes:
+            raise ValueError(
+                f"Deltagare {athlete_id} är dubbelbokad i tidslucka {slot}."
+            )
+
+        scheduled.add(entry)  # Markerar att anmälan finns med.
+        occupied_stations.add(station_slot)  # Sparar stationens bokning.
+        occupied_athletes.add(athlete_slot)  # Sparar deltagarens bokning.
+
+    if scheduled != expected.keys():  # Kollar att ingen anmälan saknas.
+        raise ValueError("Schemat saknar en eller flera anmälningar.")
+
+
+# Person 6 – Spara schemat och starta programmet
+
+def write_schedule(filename, schedule):
+    with open(filename, "w", encoding="utf-8", newline="") as file:
+        writer = csv.writer(file)  # Skapar ett verktyg som skriver CSV-rader.
+        writer.writerow(OUTPUT_COLUMNS)  # Skriver rubrikerna på första raden.
+        writer.writerows(schedule)  # Skriver en rad för varje bokning.
+
+
+def main():
+    folder = Path(__file__).resolve().parent  # Hittar mappen där uppgift.py ligger.
+
+    parser = argparse.ArgumentParser(description="Skapa ett schema för friidrott.")
+    parser.add_argument("input", nargs="?", type=Path, default=folder / "athletes.csv")
+    parser.add_argument("output", nargs="?", type=Path, default=folder / "schedule.csv")
+    args = parser.parse_args()  # Använder standardfilerna om inga filnamn anges.
+
+    try:
+        if args.input.resolve() == args.output.resolve():
+            raise ValueError("Välj olika filer för indata och schema.")
+
+        entries = read_entries(args.input)  # Läser deltagarnas anmälningar.
+        schedule = build_schedule(entries)  # Bygger schemat.
+        check_schedule(entries, schedule)  # Kontrollerar schemat.
+        write_schedule(args.output, schedule)  # Sparar schemat som CSV.
+
+    except (OSError, ValueError, csv.Error) as error:
+        parser.exit(1, f"Fel: {error}\n")  # Visar felmeddelandet och avslutar.
+
+    print(f"{args.output.name} skapades med {len(schedule)} schemalagda anmälningar.")
+
+
+if __name__ == "__main__":
+    main()  # Startar programmet när uppgift.py körs direkt.
